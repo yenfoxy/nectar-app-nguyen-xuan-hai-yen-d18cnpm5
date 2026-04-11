@@ -1,75 +1,67 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';   // Icon đẹp từ Expo
+import { Ionicons } from '@expo/vector-icons';
+import { View, Text } from 'react-native';
 
-// Import các màn hình
+import { getUser } from './src/services/storageService';
+
+import LoginScreen from './src/screens/LoginScreen';
 import HomeScreen from './src/screens/HomeScreen';
 import ExploreScreen from './src/screens/ExploreScreen';
-import ProductDetail from './src/screens/ProductDetail';
-import BeveragesScreen from './src/screens/BeveragesScreen';
+import CartScreen from './src/screens/CartScreen';
+import OrdersScreen from './src/screens/OrdersScreen';
 
 const Tab = createBottomTabNavigator();
-const Stack = createNativeStackNavigator();
-
-// Stack cho Home (chứa Home + ProductDetail)
-const HomeStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
-    <Stack.Screen name="Home" component={HomeScreen} />
-    <Stack.Screen name="ProductDetail" component={ProductDetail} />
-  </Stack.Navigator>
-);
-
-// Stack cho Explore (chứa Explore + Beverages)
-const ExploreStack = () => (
-  <Stack.Navigator screenOptions={{ headerShown: false }}>
-    <Stack.Screen name="Explore" component={ExploreScreen} />
-    <Stack.Screen name="Beverages" component={BeveragesScreen} />
-  </Stack.Navigator>
-);
 
 export default function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    checkLogin();
+  }, []);
+
+  const checkLogin = async () => {
+    const user = await getUser();
+    setIsLoggedIn(!!user);
+    setLoading(false);
+  };
+
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <Text>Đang tải...</Text>
+      </View>
+    );
+  }
+
   return (
     <NavigationContainer>
-      <Tab.Navigator
-        screenOptions={({ route }) => ({
-          headerShown: false,
-          tabBarIcon: ({ focused, color, size }) => {
-            let iconName;
-
-            if (route.name === 'HomeTab') {
-              iconName = focused ? 'home' : 'home-outline';
-            } else if (route.name === 'ExploreTab') {
-              iconName = focused ? 'search' : 'search-outline';
-            }
-
-            return <Ionicons name={iconName} size={size} color={color} />;
-          },
-          tabBarActiveTintColor: '#53B175',     // Màu xanh lá của Nectar
-          tabBarInactiveTintColor: 'gray',
-          tabBarStyle: {
-            paddingBottom: 8,
-            height: 60,
-          },
-          tabBarLabelStyle: {
-            fontSize: 12,
-            fontWeight: '500',
-          },
-        })}
-      >
-        <Tab.Screen 
-          name="HomeTab" 
-          component={HomeStack} 
-          options={{ title: 'Home' }}
-        />
-        <Tab.Screen 
-          name="ExploreTab" 
-          component={ExploreStack} 
-          options={{ title: 'Explore' }}
-        />
-      </Tab.Navigator>
+      {isLoggedIn ? (
+        <Tab.Navigator
+          screenOptions={({ route }) => ({
+            headerShown: false,
+            tabBarActiveTintColor: '#53B175',
+            tabBarInactiveTintColor: 'gray',
+            tabBarIcon: ({ focused, color, size }) => {
+              let iconName;
+              if (route.name === 'Home') iconName = focused ? 'home' : 'home-outline';
+              if (route.name === 'Explore') iconName = focused ? 'search' : 'search-outline';
+              if (route.name === 'Cart') iconName = focused ? 'cart' : 'cart-outline';
+              if (route.name === 'Orders') iconName = focused ? 'receipt' : 'receipt-outline';
+              return <Ionicons name={iconName} size={size} color={color} />;
+            },
+          })}
+        >
+          <Tab.Screen name="Home" component={HomeScreen} />
+          <Tab.Screen name="Explore" component={ExploreScreen} />
+          <Tab.Screen name="Cart" component={CartScreen} />
+          <Tab.Screen name="Orders" component={OrdersScreen} />
+        </Tab.Navigator>
+      ) : (
+        <LoginScreen onLoginSuccess={() => setIsLoggedIn(true)} />
+      )}
     </NavigationContainer>
   );
 }
-

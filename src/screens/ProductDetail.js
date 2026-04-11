@@ -7,25 +7,71 @@ import {
   ScrollView,
   StyleSheet,
   Dimensions,
+  Alert,
 } from 'react-native';
+import { getCart, saveCart } from '../services/storageService';
 
 const { width } = Dimensions.get('window');
 
 const ProductDetail = ({ route, navigation }) => {
-  // Nhận dữ liệu sản phẩm từ Home Screen (sau này sẽ truyền qua route.params)
-  const { item } = route.params || {
-    name: 'Organic Bananas',
-    unit: '1kg',
-    price: '2.99',
-    oldPrice: '4.99',
-    image: 'https://picsum.photos/id/1015/800/600',
-    description: 'Fresh organic bananas from Vietnam. Rich in potassium and perfect for daily consumption.',
-  };
+  const { item } = route.params || {};
+
+  // Nếu không có item thì quay về
+  if (!item) {
+    return (
+      <View style={styles.container}>
+        <Text>Không tìm thấy sản phẩm</Text>
+      </View>
+    );
+  }
 
   const [quantity, setQuantity] = useState(1);
   const [isFavorite, setIsFavorite] = useState(false);
 
   const totalPrice = (parseFloat(item.price) * quantity).toFixed(2);
+
+  // ====================== THÊM VÀO GIỎ HÀNG ======================
+  const addToCart = async () => {
+    try {
+      const currentCart = await getCart();
+
+      // Kiểm tra sản phẩm đã có trong giỏ chưa
+      const existingIndex = currentCart.findIndex(
+        (cartItem) => cartItem.id === item.id
+      );
+
+      let newCart;
+
+      if (existingIndex >= 0) {
+        // Đã có → tăng số lượng
+        newCart = currentCart.map((cartItem, index) =>
+          index === existingIndex
+            ? { ...cartItem, quantity: cartItem.quantity + quantity }
+            : cartItem
+        );
+      } else {
+        // Chưa có → thêm mới
+        newCart = [
+          ...currentCart,
+          {
+            ...item,
+            quantity: quantity,
+          },
+        ];
+      }
+
+      await saveCart(newCart);
+
+      Alert.alert(
+        'Thành công 👍',
+        `${quantity} ${item.name} đã được thêm vào giỏ hàng`,
+        [{ text: 'OK' }]
+      );
+    } catch (error) {
+      console.error('Add to cart error:', error);
+      Alert.alert('Lỗi', 'Không thể thêm vào giỏ hàng');
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -35,15 +81,21 @@ const ProductDetail = ({ route, navigation }) => {
           <Text style={styles.backButton}>←</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setIsFavorite(!isFavorite)}>
-          <Text style={styles.favoriteIcon}>{isFavorite ? '❤️' : '♡'}</Text>
+          <Text style={styles.favoriteIcon}>
+            {isFavorite ? '❤️' : '♡'}
+          </Text>
         </TouchableOpacity>
       </View>
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Product Image */}
-        <Image source={{ uri: item.image }} style={styles.productImage} />
+        {/* Ảnh sản phẩm */}
+        <Image
+          source={{ uri: item.image }}
+          style={styles.productImage}
+          resizeMode="cover"
+        />
 
-        {/* Product Info */}
+        {/* Thông tin sản phẩm */}
         <View style={styles.infoContainer}>
           <Text style={styles.productName}>{item.name}</Text>
           <Text style={styles.productUnit}>{item.unit}</Text>
@@ -54,7 +106,7 @@ const ProductDetail = ({ route, navigation }) => {
             <Text style={styles.reviewCount}> (124 reviews)</Text>
           </View>
 
-          {/* Price */}
+          {/* Giá */}
           <View style={styles.priceContainer}>
             <Text style={styles.currentPrice}>${item.price}</Text>
             {item.oldPrice && (
@@ -62,24 +114,27 @@ const ProductDetail = ({ route, navigation }) => {
             )}
           </View>
 
-          {/* Description */}
+          {/* Mô tả */}
           <Text style={styles.sectionTitle}>Description</Text>
-          <Text style={styles.description}>{item.description}</Text>
+          <Text style={styles.description}>
+            {item.description ||
+              'Fresh and high quality product from Vietnam.'}
+          </Text>
 
-          {/* Quantity Selector */}
+          {/* Chọn số lượng */}
           <Text style={styles.sectionTitle}>Quantity</Text>
           <View style={styles.quantityContainer}>
-            <TouchableOpacity 
-              style={styles.quantityButton} 
+            <TouchableOpacity
+              style={styles.quantityButton}
               onPress={() => setQuantity(Math.max(1, quantity - 1))}
             >
               <Text style={styles.quantityText}>-</Text>
             </TouchableOpacity>
-            
+
             <Text style={styles.quantityValue}>{quantity}</Text>
-            
-            <TouchableOpacity 
-              style={styles.quantityButton} 
+
+            <TouchableOpacity
+              style={styles.quantityButton}
               onPress={() => setQuantity(quantity + 1)}
             >
               <Text style={styles.quantityText}>+</Text>
@@ -88,14 +143,17 @@ const ProductDetail = ({ route, navigation }) => {
         </View>
       </ScrollView>
 
-      {/* Fixed Add to Cart Button */}
+      {/* Bottom Bar - Add to Cart */}
       <View style={styles.bottomContainer}>
         <View style={styles.totalPriceContainer}>
           <Text style={styles.totalLabel}>Total</Text>
           <Text style={styles.totalPrice}>${totalPrice}</Text>
         </View>
 
-        <TouchableOpacity style={styles.addToCartButton}>
+        <TouchableOpacity
+          style={styles.addToCartButton}
+          onPress={addToCart}
+        >
           <Text style={styles.addToCartText}>Add to Cart</Text>
         </TouchableOpacity>
       </View>
@@ -105,6 +163,7 @@ const ProductDetail = ({ route, navigation }) => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
+
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -116,7 +175,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   backButton: { fontSize: 28, color: '#333' },
-  favoriteIcon: { fontSize: 28 },
+  favoriteIcon: { fontSize: 28, color: '#FF0000' },
 
   productImage: {
     width: '100%',
@@ -134,11 +193,11 @@ const styles = StyleSheet.create({
 
   priceContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
   currentPrice: { fontSize: 28, fontWeight: 'bold', color: '#53B175' },
-  oldPrice: { 
-    fontSize: 18, 
-    color: '#999', 
-    textDecorationLine: 'line-through', 
-    marginLeft: 12 
+  oldPrice: {
+    fontSize: 18,
+    color: '#999',
+    textDecorationLine: 'line-through',
+    marginLeft: 12,
   },
 
   sectionTitle: { fontSize: 18, fontWeight: '600', marginTop: 20, marginBottom: 8 },
@@ -160,7 +219,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#fff',
     borderRadius: 8,
   },
-  quantityText: { fontSize: 24, fontWeight: 'bold' },
+  quantityText: { fontSize: 24, fontWeight: 'bold', color: '#53B175' },
   quantityValue: { fontSize: 20, fontWeight: '600', marginHorizontal: 24 },
 
   bottomContainer: {
